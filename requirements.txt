@@ -1,5 +1,6 @@
 # Inky Frame - Python dependencies
 flask>=3.0.0
 gunicorn>=21.0.0
-Pillow>=10.0.0
+# inky 2.8 uses a Pillow internal that changed in 13 ("empty palette")
+Pillow>=12,<13
 Werkzeug>=3.0.0
