@@ -19,6 +19,7 @@ async function api(path, { method = 'POST', json, body } = {}) {
     throw new Error("Can't reach the frame. Check it's on and you're on the home Wi-Fi.");
   }
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401) location.href = '/login';
   if (!response.ok) throw new Error(data.error || `The frame returned an error (${response.status})`);
   return data;
 }
@@ -77,6 +78,11 @@ function clock(seconds) {
 function nowLine(s) {
   if (s.drawing) return 'Changing the picture. This takes about 45 seconds.';
   if (s.error) return `The frame couldn't change the picture: ${s.error}`;
+  if (s.party.enabled && s.party.photos.length) {
+    const n = s.party.photos.filter(p => p.waiting).length;
+    return n ? `Party mode: ${n} waiting` : 'Party mode: replaying party photos';
+  }
+  if (s.party.enabled) return 'Party mode: waiting for the first photo';
   if (!s.photos.length) return 'Add a photo to get started';
   if (!s.settings.cycle_enabled) return 'Staying on this photo';
   if (s.quiet_now) return `Quiet until ${s.settings.quiet_hours.end}`;
@@ -86,11 +92,13 @@ function nowLine(s) {
 
 function render(s) {
   state = s;
-  const shown = s.drawing || s.current;
+  const shown = s.drawing || (s.party.current ? `party:${s.party.current}` : s.current);
+  const card = s.party.photos.find(p => `party:${p.id}` === shown);
   const photo = s.photos.find(p => p.name === shown);
   const img = $('nowImg');
-  img.hidden = !photo;
-  $('nowEmpty').hidden = !!photo;
+  img.hidden = !photo && !card;
+  $('nowEmpty').hidden = !img.hidden;
+  if (card && img.getAttribute('src') !== `/party/photos/${card.id}`) img.src = `/party/photos/${card.id}`;
   if (photo) {
     const key = enc(JSON.stringify(s.settings.widgets) + new Date().toDateString());
     const src = `/photos/${enc(photo.name)}/on-frame?v=${photo.v}&w=${key}`;
@@ -99,10 +107,13 @@ function render(s) {
   $('frame').classList.toggle('busy', !!s.drawing);
   $('nowText').textContent = nowLine(s) + (s.has_display ? '' : ' (no display connected)');
   $('nowText').classList.toggle('error', !!s.error && !s.drawing);
-  $('prev').disabled = $('next').disabled = !!s.drawing || s.photos.length < 2;
+  const party = s.party.enabled && s.party.photos.length > 0;
+  $('prev').hidden = party;
+  $('prev').disabled = $('next').disabled = !!s.drawing || (party ? s.party.photos.length : s.photos.length) < 2;
   $('libTitle').textContent = s.photos.length === 1 ? '1 photo' : `${s.photos.length} photos`;
   $('reorder').hidden = s.photos.length < 2;
   if (!reordering) renderGrid();
+  renderParty(shown);
   renderSettings();
   schedulePoll(s.drawing ? 2500 : 30000);
 }
@@ -112,6 +123,7 @@ $('nowImg').addEventListener('load', e =>
 function renderGrid() {
   const grid = $('grid');
   const old = new Map([...grid.querySelectorAll('.tile')].map(t => [t.dataset.name, t]));
+  const partying = state.party.current || state.party.enabled && state.party.photos.length;
   const tiles = state.photos.map((p, i) => {
     let tile = old.get(p.name);
     if (!tile) {
@@ -127,8 +139,8 @@ function renderGrid() {
     const img = tile.querySelector('img');
     if (img.getAttribute('src') !== thumbURL(p)) img.src = thumbURL(p);
     tile.querySelector('span')?.remove();
-    const label = p.name === (state.drawing || state.current) ? 'On now'
-      : p.name === state.next ? 'Next' : '';
+    const label = p.name === (state.drawing || !partying && state.current) ? 'On now'
+      : !partying && p.name === state.next ? 'Next' : '';
     if (label) {
       const span = document.createElement('span');
       span.textContent = label;
@@ -148,12 +160,43 @@ function renderGrid() {
   if (tiles.length !== grid.children.length || tiles.some((t, i) => t !== grid.children[i])) grid.replaceChildren(...tiles);
 }
 
+function renderParty(shown) {
+  const { enabled, photos } = state.party;
+  $('party').hidden = !enabled && !photos.length;
+  $('partyHint').hidden = photos.length > 0;
+  $('partyHint').textContent = `Nothing yet. Guests add photos at ${location.host}/party`;
+  const next = photos.find(p => p.waiting && `party:${p.id}` !== shown);
+  const key = JSON.stringify([photos, shown]);
+  if (renderParty.key === key) return;
+  renderParty.key = key;
+  $('partyGrid').replaceChildren(...photos.map(p => {
+    const tile = document.createElement('button');
+    tile.className = 'tile';
+    tile.dataset.id = p.id;
+    tile.setAttribute('aria-label', `Party photo from ${p.name || 'a guest'}${p.note ? ': ' + p.note : ''}`);
+    const img = new Image();
+    img.loading = 'lazy';
+    img.alt = '';
+    img.src = `/api/party/${p.id}/thumb`;
+    tile.append(img);
+    const label = `party:${p.id}` === shown ? 'On now' : p === next ? 'Next' : p.waiting ? 'Waiting' : '';
+    if (label) {
+      const span = document.createElement('span');
+      span.textContent = label;
+      if (label !== 'On now') span.className = 'next';
+      tile.append(span);
+    }
+    return tile;
+  }));
+}
+
 $('prev').onclick = () => act('/api/step/previous');
 $('next').onclick = () => act('/api/step/next');
 
 // ---- photo sheet ----
 
 let selected = null;
+let removing = null;     // what the delete confirmation will delete
 $('grid').addEventListener('click', e => {
   const tile = e.target.closest('.tile');
   if (!tile || reordering) return;
@@ -165,12 +208,22 @@ $('grid').addEventListener('click', e => {
 });
 $('showNow').onclick = () => { $('photo').close(); act(`/api/photos/${enc(selected.name)}/show`); scrollTo({ top: 0, behavior: 'smooth' }); };
 $('playNext').onclick = () => { $('photo').close(); act(`/api/photos/${enc(selected.name)}/play-next`, {}, 'This photo is up next'); };
-$('remove').onclick = () => $('confirm').showModal();
+$('remove').onclick = () => { removing = `/api/photos/${enc(selected.name)}`; $('confirm').showModal(); };
+$('cardRemove').onclick = () => { removing = `/api/party/${selectedCard}`; $('confirm').showModal(); };
 $('confirmDelete').onclick = () => {
-  $('confirm').close();
-  $('photo').close();
-  act(`/api/photos/${enc(selected.name)}`, { method: 'DELETE' }, 'Photo deleted');
+  for (const id of ['confirm', 'photo', 'card']) $(id).close();
+  act(removing, { method: 'DELETE' }, 'Photo deleted');
 };
+let selectedCard = null;
+$('partyGrid').onclick = e => {
+  const tile = e.target.closest('.tile');
+  if (!tile) return;
+  selectedCard = tile.dataset.id;
+  $('cardImg').src = `/party/photos/${selectedCard}`;
+  $('cardShow').disabled = !!state.drawing || !state.party.enabled;
+  $('card').showModal();
+};
+$('cardShow').onclick = () => { $('card').close(); act(`/api/party/${selectedCard}/show`); scrollTo({ top: 0, behavior: 'smooth' }); };
 $('edit').onclick = async () => {
   const { name, v } = selected;
   try {
@@ -254,7 +307,6 @@ const LOOKS = {
   vivid: { brightness: 100, contrast: 115, saturation: 180 },
   bw: { brightness: 100, contrast: 180, saturation: 0 },
 };
-const SENDABLE = /\.(jpe?g|png|webp|gif|bmp)$/i;
 let cropper = null;
 let job = null;       // { name, url, edit } or { file, url }
 let queue = [];
@@ -366,17 +418,6 @@ for (const key of Object.keys(LOOKS.none)) $(key).oninput = e => { look[key] = +
 $('edCancel').onclick = () => closeEditor();
 $('editor').addEventListener('cancel', e => { e.preventDefault(); if (!busy) closeEditor(); });
 
-// Formats the frame can't read (HEIC dragged in from a Mac) become JPEG if the browser can open them
-async function sendable(file) {
-  if (SENDABLE.test(file.name)) return file;
-  const image = await createImageBitmap(file);
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  canvas.getContext('2d').drawImage(image, 0, 0);
-  const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.93));
-  return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
-}
 async function upload(file, crop) {
   let ready;
   try { ready = await sendable(file); } catch { throw new Error(`${file.name} isn't a photo this browser can open`); }
@@ -445,6 +486,15 @@ function renderSettings() {
   $('cycleRows').hidden = !s.cycle_enabled;
   $('quietRows').hidden = !s.quiet_hours.enabled;
   $('dateRows').hidden = !date.enabled;
+  const { party } = state;
+  set($('partyOn'), 'checked', party.enabled);
+  $('partyRows').hidden = !party.enabled;
+  const minutes = [...new Set([2, 3, 5, 10, party.minutes])].sort((a, b) => a - b);
+  if ($('partyMinutes').options.length !== minutes.length) $('partyMinutes').replaceChildren(...minutes.map(m => new Option(`${m} minutes`, m)));
+  set($('partyMinutes'), 'value', party.minutes);
+  $('guestLink').textContent = `${location.host}/party`;
+  $('pinOpen').textContent = state.pin_set ? 'Change' : 'Set PIN';
+  $('pinRemove').hidden = !state.pin_set || party.enabled;
   $('redraw').disabled = !!state.drawing || !state.current;
 }
 $('openSettings').onclick = () => $('settings').showModal();
@@ -461,5 +511,26 @@ const saveDate = () => act('/api/widgets/date', { json: {
   enabled: $('date').checked, position: { preset: $('datePos').value }, style: { style: $('dateStyle').value } } });
 for (const id of ['date', 'datePos', 'dateStyle']) $(id).onchange = saveDate;
 $('redraw').onclick = () => { $('settings').close(); act(`/api/photos/${enc(state.current)}/show`); };
+
+const saveParty = enabled => act('/api/config', { json: { party: { enabled, minutes: +$('partyMinutes').value } } });
+let partyAfterPin = false;
+function openPin(thenParty) {
+  partyAfterPin = thenParty;
+  $('pinInput').value = '';
+  $('pin').showModal();
+}
+$('partyOn').onchange = e => {
+  if (e.target.checked && !state.pin_set) { e.target.checked = false; openPin(true); }
+  else saveParty(e.target.checked);
+};
+$('partyMinutes').onchange = () => saveParty(true);
+$('pinOpen').onclick = () => openPin(false);
+$('pinForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!await act('/api/pin', { json: { pin: $('pinInput').value } }, 'PIN saved')) return;
+  $('pin').close();
+  if (partyAfterPin) saveParty(true);
+};
+$('pinRemove').onclick = async () => { if (await act('/api/pin', { json: { pin: '' } }, 'PIN removed')) $('pin').close(); };
 
 refresh();

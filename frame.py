@@ -14,9 +14,14 @@ import time
 from datetime import datetime
 
 import imaging
+from party import Album
 
 PHOTO_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'}
 HISTORY_LENGTH = 50
+PARTY = 'party:'             # prefix of party photos among the things to draw
+PARTY_REPLAY_SECONDS = 600   # how long a card stays when no new ones are waiting
+DRAW_SECONDS = 45
+RETRY_SECONDS = 60
 
 DEFAULTS = {
     'cycle_enabled': False,
@@ -26,6 +31,8 @@ DEFAULTS = {
     'photo_order': [],
     'widgets': {'date': {'enabled': False, 'position': {'preset': 'bottom_right'},
                          'style': {'style': 'classic'}}},
+    'party': {'enabled': False, 'minutes': 3},
+    'pin_hash': None,
     # Playback state
     'current_photo': None,
     'last_change': None,     # epoch seconds of the last photo change
@@ -33,6 +40,7 @@ DEFAULTS = {
     'up_next': None,         # one-off "play next" choice
     'shuffle_queue': [],
     'history': [],
+    'party_current': None,   # id of the party photo on the wall, if any
 }
 
 
@@ -72,6 +80,7 @@ class Frame:
         for d in (self.photos_dir, self.originals_dir, self.edits_dir, self.thumbs_dir):
             d.mkdir(parents=True, exist_ok=True)
         self._draw, self._now = draw, now
+        self.album = Album(data_dir / 'party', now)
         self.lock = threading.RLock()
         self._wake, self._stop = threading.Event(), threading.Event()
         self._pending = None        # (photo name, is a step backwards)
@@ -192,6 +201,53 @@ class Frame:
             imaging.make_thumb(source, thumb)
         return thumb
 
+    # ---- party ----
+
+    def party_on(self, config):
+        return config['party']['enabled'] and bool(self.album.items)
+
+    def _party_next(self, base):
+        """The oldest photo still waiting, else the one shown longest ago."""
+        for item in self.album.waiting() + self.album.shown():
+            if item['id'] != base:
+                return PARTY + item['id']
+        return None
+
+    def _party_due(self, config, names, now):
+        """What the party wants drawn now; None leaves the wall as it is.
+
+        Quiet hours don't apply: it is a party.
+        """
+        on_wall = config['party_current']
+        waited = now - (config['last_change'] or 0)
+        if self.error and waited < RETRY_SECONDS:
+            return None
+        if on_wall and not (config['party']['enabled'] and on_wall in self.album.items):
+            # The party ended or the host removed this one: take it off the wall
+            if self.party_on(config):
+                return self._party_next(on_wall)
+            current = config['current_photo']
+            return current if current in names else self._next(config, names, current)
+        if not self.party_on(config):
+            return None
+        if self.album.waiting():
+            if not on_wall or waited >= config['party']['minutes'] * 60:
+                return self._party_next(on_wall)
+        elif waited >= PARTY_REPLAY_SECONDS:
+            return self._party_next(on_wall)
+        return None
+
+    def party_wait(self, item_id):
+        """(photos ahead, rough seconds until shown) for a waiting photo."""
+        with self.lock:
+            config = self.config()
+            ids = [i['id'] for i in self.album.waiting() if PARTY + i['id'] != self.drawing]
+            ahead = ids.index(item_id) if item_id in ids else 0
+            slot = config['party']['minutes'] * 60
+            first = max(0, slot - (self._now() - (config['last_change'] or 0))) \
+                if config['party_current'] or self.drawing else 0
+            return ahead, round(first + ahead * (slot + DRAW_SECONDS))
+
     # ---- playback ----
 
     def _next(self, config, names, base):
@@ -219,6 +275,11 @@ class Frame:
         with self.lock:
             config = self.config()
             names = self.names(config)
+            if direction == 'next' and self.party_on(config):
+                name = self._party_next(config['party_current'])
+                if name:
+                    self.show(name)
+                return name
             base = self._pending[0] if self._pending else self.drawing or config['current_photo']
             if direction == 'next':
                 name = self._next(config, names, base)
@@ -249,6 +310,8 @@ class Frame:
             target, back, refresh = None, False, False
             if self._pending:
                 (target, back), self._pending = self._pending, None
+            elif config['party_current'] or self.party_on(config):
+                target = self._party_due(config, names, now)
             elif names and not in_quiet_hours(config['quiet_hours'], now):
                 if config['cycle_enabled'] and current not in names:
                     target = self._next(config, names, current)
@@ -258,12 +321,20 @@ class Frame:
                     target = self._next(config, names, current)
                 elif has_date and current in names and config['drawn_day'] not in (None, today):
                     target, refresh = current, True     # the date on the wall is stale
-            if target not in names:
+            party_id = target[len(PARTY):] if target and target.startswith(PARTY) else None
+            if target not in names and party_id not in self.album.items:
+                if target is None and config['party_current'] and not names \
+                        and not self.party_on(config):
+                    self.update(party_current=None)     # nothing left to go back to
                 return None
             self.drawing = target
         error = None
         try:
-            self._draw(imaging.panel_image(self.photos_dir / target, config['widgets']))
+            if party_id:
+                image = imaging.panel_image(self.album.card(party_id), {})
+            else:
+                image = imaging.panel_image(self.photos_dir / target, config['widgets'])
+            self._draw(image)
             self.has_display = True
         except NoDisplay:
             self.has_display = False
@@ -277,7 +348,11 @@ class Frame:
                 # Set even on failure, so a broken panel is retried at the
                 # next interval rather than every second.
                 changes['last_change'] = self._now()
-            if not refresh and not error:
+            if party_id and not error:
+                changes['party_current'] = party_id
+                self.album.mark_shown(party_id)
+            elif not refresh and not error:
+                changes['party_current'] = None
                 old, history = config['current_photo'], config['history']
                 if back:
                     history = history[:len(history) - 1 - history[::-1].index(target)] \
@@ -309,6 +384,12 @@ class Frame:
                 'has_display': self.has_display,
                 'settings': {k: config[k] for k in
                              ('cycle_enabled', 'cycle_interval', 'shuffle', 'quiet_hours', 'widgets')},
+                'pin_set': bool(config['pin_hash']),
+                'party': {**config['party'], 'current': config['party_current']
+                          if config['party_current'] in self.album.items else None,
+                          'photos': [{'id': i['id'], 'name': i['name'], 'note': i['note'],
+                                      'waiting': not i['shown']}
+                                     for i in self.album.waiting() + self.album.shown()[::-1]]},
                 'photos': [{'name': n, 'v': self._version(n)} for n in names],
             }
 

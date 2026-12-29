@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14183c">
+<title>Get on the frame</title>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/party.css?v={{ version }}">
+</head>
+<body>
+<main>
+  <h1>Get on the frame</h1>
+  {% if open %}
+  <form id="form">
+    <div class="card" id="card">
+      <button type="button" class="photo" id="pick"><img id="preview" alt="Your photo" hidden><span id="pickText">Take or choose a photo</span></button>
+      <input type="file" id="file" accept="image/*" hidden>
+      <textarea id="note" maxlength="80" rows="2" aria-label="Your note" placeholder="Write a note"></textarea>
+      <input id="name" maxlength="24" aria-label="Your name" placeholder="Your name" autocomplete="given-name">
+    </div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <button class="send" id="send" disabled>Put it on the frame</button>
+  </form>
+  {% else %}
+  <p class="closed">The party has finished, so the frame isn't taking photos right now.</p>
+  {% endif %}
+  <section id="mine" aria-live="polite"></section>
+</main>
+<script src="/static/convert.js?v={{ version }}"></script>
+<script src="/static/party.js?v={{ version }}"></script>
+</body>
+</html>

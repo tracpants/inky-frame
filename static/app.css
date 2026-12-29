@@ -58,6 +58,17 @@ main { max-width: 1200px; margin: auto; }
 .ghost { position: fixed; z-index: 9; pointer-events: none; box-shadow: 0 12px 26px rgb(0 0 0 / .45); }
 .empty { grid-column: 1/-1; padding: 48px 16px; text-align: center; color: var(--soft); }
 
+#party { padding-bottom: 20px; }
+.libbar.still { position: static; }
+#partyHint { padding: 0 4px; }
+
+/* PIN page */
+.login { max-width: 360px; margin: 18vh auto 0; padding: 0 20px; display: grid; gap: 14px; }
+.login form { display: grid; gap: 10px; }
+#pinInput, .login input { min-height: 48px; width: 100%; padding: 0 14px; font-size: 1.1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.wrong { color: var(--danger); }
+a { color: var(--accent); }
+
 /* Dialogs */
 dialog { border: 0; padding: 0; color: var(--ink); background: var(--wall); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }

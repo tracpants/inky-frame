@@ -4,20 +4,11 @@ A web-based photo frame controller for the Pimoroni Inky Impression 7.3" e-ink d
 
 ## Features
 
-- **Web UI** - Upload and manage photos from any device on your network
-- **Crop Tool** - Visual cropping with correct 800×480 aspect ratio
-- **Display Widgets** - Overlay date and other information on photos
-- **Auto-Cycling** - Automatically rotate through photos at configurable intervals
-- **Orientation Support** - Landscape (800×480) or Portrait (480×800) modes
-- **Docker Packaged** - Easy deployment and development
-
-### Widget System
-
-- **Modular Design** - Easy to add new widget types (weather, calendar, etc.)
-- **Date Widget** - Show the current date ("Wed 24 Dec") with three style presets
-- **Preset Positioning** - Six corner and edge positions to choose from
-- **Live Preview** - See widgets overlaid on your photos before applying
-- **Orientation Aware** - Widgets stay upright on portrait photos when the frame is rotated
+- **Made for phones**: add several photos at once, crop, adjust, reorder, or choose what plays next. Use Share > Add to Home Screen to open it like an app.
+- **Rotation**: on a timer, in order or shuffled, with quiet hours. Carries on where it was after a restart.
+- **Date overlay**: six positions, three styles, refreshed after midnight.
+- **Party mode**: guests on your Wi-Fi add a photo and a note at `/party`; the frame shows them as Polaroids, then goes back to your photos.
+- **Host PIN**: optional, needed for party mode. Without the PIN, people can only reach the guest page.
 
 ## Hardware Requirements
 
@@ -65,51 +56,28 @@ The web UI will work without the display - you'll see "dev mode" messages when t
 
 ## Configuration
 
-### Display Settings
-
-| Setting | Description |
-|---------|-------------|
-| Auto-cycle | Enable/disable automatic photo rotation |
-| Interval | Time between photo changes (min: 1 minute) |
-| Orientation | Landscape (800×480) or Portrait (480×800) |
-
 ### Data Persistence
 
-Photos and settings are stored in a Docker volume (`inky-data`). To backup:
+Photos and settings are stored in a Docker volume (`inky-frame_inky-data`). To backup:
 
 ```bash
-docker run --rm -v inky-data:/data -v $(pwd):/backup alpine tar czf /backup/inky-backup.tar.gz /data
+docker run --rm -v inky-frame_inky-data:/data -v $(pwd):/backup alpine tar czf /backup/inky-backup.tar.gz /data
 ```
 
-## API Endpoints
+## Updating the frame
 
-### Core Endpoints
+From your computer, with SSH key access to the Pi and the repo cloned at `~/inky-frame` there:
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/config` | GET/POST | Get or update settings |
-| `/api/photos` | GET | List all photos |
-| `/api/photos/upload` | POST | Upload a new photo |
-| `/api/photos/upload-cropped` | POST | Upload cropped image |
-| `/api/photos/<n>` | DELETE | Delete a photo |
-| `/api/display/<n>` | POST | Display a specific photo |
-| `/photos/<n>` | GET | Serve photo file |
+```bash
+echo 'user@pi-address' > .deploy-host   # once
+./deploy.sh
+```
 
-### Widget Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/widgets` | GET | List available widgets and current config |
-| `/api/widgets/<type>` | GET/POST | Get or update specific widget configuration |
-| `/api/widgets/<type>/options` | GET | Get widget-specific options (formats, presets) |
-| `/api/widgets/preview` | POST | Generate preview with widgets overlaid |
-| `/photos/<filename>/with-widgets` | GET | Serve photo with widgets overlaid |
-
-Set `INKY_FONT=/path/to/font.ttf` in the container environment to use a custom widget font. The images ship with DejaVu Sans.
+It builds `origin/master` on the Pi, waits for the new version to answer, and goes back to the previous image if it does not. The running version is at the bottom of Settings.
 
 ## Display Notes
 
-- **Refresh time:** ~20-25 seconds per update
+- **Refresh time:** 25 to 45 seconds per update
 - **Colors:** 7 colors with automatic dithering
 - **Temperature:** Best results between 15-35°C
 
@@ -124,21 +92,6 @@ Check container logs: `docker logs inky-frame`
 ### Permission errors
 The Pi container needs privileged access for GPIO. Ensure you're using the `docker-compose.pi.yml` override.
 
-## Project Structure
-
-```
-inky-frame/
-├── app.py                  # Flask application
-├── templates/
-│   └── index.html          # Web UI
-├── Dockerfile              # Development build
-├── Dockerfile.pi           # Raspberry Pi build
-├── docker-compose.yml      # Base compose config
-├── docker-compose.pi.yml   # Pi hardware override
-├── requirements.txt        # Python dependencies
-└── requirements-pi.txt     # Pi-specific dependencies
-```
-
 ## Development
 
 Run the test suite locally (no hardware or Docker needed):
@@ -149,6 +102,10 @@ python -m pytest
 ```
 
 Tests run against a temporary data directory, so they never touch real photos. The same suite plus a Docker build runs in GitHub Actions on every push and pull request.
+
+## Fonts and libraries
+
+Caveat and Noto Emoji (SIL Open Font License, in `static/fonts/`), Cropper.js (MIT).
 
 ## License
 

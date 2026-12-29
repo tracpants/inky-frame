@@ -1,0 +1,27 @@
+@font-face { font-family: Caveat; src: url(fonts/Caveat.ttf); font-weight: 400 700; font-display: swap; }
+:root { --night: #14183c; --ink: #14183c; --gold: #f2c14e; --soft: #b9bfe6; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--night); color: #fff; font: 1.05rem/1.45 system-ui, sans-serif; min-height: 100dvh; }
+main { max-width: 420px; margin: auto; padding: calc(20px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom)); }
+h1 { font-size: 1.7rem; text-align: center; margin-bottom: 18px; text-wrap: balance; }
+button, input, textarea { font: inherit; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.card { background: #fff; color: var(--ink); padding: 14px; border-radius: 3px; box-shadow: 0 16px 34px rgb(0 0 0 / .45); display: grid; gap: 6px; }
+.photo { border: 0; padding: 0; width: 100%; aspect-ratio: 1; background: #dfe2f1; color: var(--ink); cursor: pointer; font-weight: 600; font-size: 1.1rem; overflow: hidden; }
+.photo.has { aspect-ratio: auto; }
+.photo img { display: block; width: 100%; max-height: 46vh; min-height: 220px; object-fit: cover; object-position: 50% 40%; }
+.card textarea, .card input { width: 100%; border: 0; border-bottom: 2px dotted #b4b9d6; background: none; color: var(--ink); font-family: Caveat, cursive; font-weight: 700; resize: none; border-radius: 0; }
+.card textarea { font-size: 2rem; line-height: 1.05; text-align: center; padding: 8px 4px; }
+.card input { font-size: 1.6rem; text-align: right; padding: 2px 6px; }
+::placeholder { color: #666c94; opacity: 1; }
+.send { width: 100%; min-height: 56px; margin-top: 18px; border: 0; border-radius: 28px; background: var(--gold); color: var(--ink); font-weight: 700; font-size: 1.15rem; cursor: pointer; }
+.send:disabled { opacity: .45; cursor: default; }
+.error { margin-top: 14px; padding: 10px 14px; background: #ffe3dc; color: #7a1d0c; border-radius: 8px; }
+.closed { text-align: center; color: var(--soft); }
+#mine { display: grid; gap: 14px; margin-top: 30px; }
+.entry { display: flex; gap: 14px; align-items: center; }
+.entry img { width: 84px; border-radius: 2px; display: block; }
+.entry b { display: block; }
+.entry span { color: var(--soft); }
+.entry button { background: none; border: 0; color: var(--gold); min-height: 44px; padding: 0; cursor: pointer; text-decoration: underline; }

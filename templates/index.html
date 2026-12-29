@@ -30,6 +30,13 @@
     </div>
   </section>
 
+  <div>
+  <section class="library" aria-labelledby="partyTitle" id="party" hidden>
+    <div class="libbar still"><h2 id="partyTitle">Party photos</h2></div>
+    <p class="hint" id="partyHint"></p>
+    <div class="grid" id="partyGrid"></div>
+  </section>
+
   <section class="library" aria-labelledby="libTitle">
     <div class="libbar">
       <h2 id="libTitle">Photos</h2>
@@ -40,6 +47,7 @@
     <p class="hint" id="reorderHint" hidden>Drag photos into the order you want, then tap Done.</p>
     <div class="grid" id="grid"></div>
   </section>
+  </div>
 </main>
 
 <dialog id="photo" class="sheet" aria-label="Photo">
@@ -51,6 +59,26 @@
     <button class="danger" id="remove">Delete</button>
     <button class="quiet" data-close>Close</button>
   </div>
+</dialog>
+
+<dialog id="card" class="sheet" aria-label="Party photo">
+  <img id="cardImg" alt="">
+  <div class="stack">
+    <button class="primary" id="cardShow">Show now</button>
+    <button class="danger" id="cardRemove">Delete</button>
+    <button class="quiet" data-close>Close</button>
+  </div>
+</dialog>
+
+<dialog id="pin" class="sheet small" aria-labelledby="pinTitle">
+  <h2 id="pinTitle">Set a host PIN</h2>
+  <p>Anyone without the PIN can only open the guest page. You stay signed in on this phone.</p>
+  <form id="pinForm" class="stack">
+    <input id="pinInput" aria-label="PIN, 4 to 12 digits" placeholder="4 to 12 digits" inputmode="numeric" pattern="[0-9]{4,12}" autocomplete="new-password" type="password" required>
+    <button class="primary">Save PIN</button>
+    <button type="button" class="danger" id="pinRemove" hidden>Remove PIN</button>
+    <button type="button" data-close>Cancel</button>
+  </form>
 </dialog>
 
 <dialog id="confirm" class="sheet small" aria-labelledby="confirmTitle">
@@ -111,11 +139,18 @@
     <button id="redraw">Update the frame now</button>
     <p class="hint">Otherwise date changes appear the next time the photo changes.</p>
   </div>
+  <label class="row">Party mode <input type="checkbox" class="switch" id="partyOn"></label>
+  <div id="partyRows">
+    <label class="row">Each photo stays up for <select id="partyMinutes"></select></label>
+    <p class="hint">Guests on your Wi-Fi add photos at <a id="guestLink" href="/party" target="_blank"></a>. Your own photos come back when you turn this off.</p>
+  </div>
+  <div class="row">Host PIN <button class="quiet" id="pinOpen"></button></div>
   <p class="version">Version {{ version }}</p>
 </dialog>
 
 <div id="toast" role="status" popover="manual"></div>
 <script src="/static/cropper.min.js"></script>
+<script src="/static/convert.js?v={{ version }}"></script>
 <script src="/static/app.js?v={{ version }}"></script>
 </body>
 </html>

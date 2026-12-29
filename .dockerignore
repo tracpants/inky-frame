@@ -15,3 +15,5 @@ tests/
 .idea/
 .vscode/
 .DS_Store
+local/
+deploy.sh

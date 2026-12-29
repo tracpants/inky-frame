@@ -28,3 +28,6 @@ Thumbs.db
 
 # deploy.sh target
 .deploy-host
+
+# Signs and other files for this house only
+local/
