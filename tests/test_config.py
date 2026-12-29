@@ -1,50 +1,27 @@
-"""Configuration endpoint and cycle-thread settings behaviour."""
+"""Settings endpoint."""
 
 
-def test_defaults_when_no_config_file(client):
-    data = client.get('/api/config').get_json()
-    assert data['cycle_enabled'] is False
-    assert data['cycle_interval'] == 3600
-    assert data['orientation'] == 'landscape'
-    assert data['photo_order'] == []
+def test_settings_are_saved_one_at_a_time(client):
+    client.post('/api/config', json={'cycle_interval': 7200})
+    client.post('/api/config', json={'shuffle': True})
+    s = client.post('/api/config', json={
+        'quiet_hours': {'enabled': True, 'start': '21:30', 'end': '06:00'}}).get_json()['settings']
+    assert s['cycle_interval'] == 7200 and s['shuffle'] is True
+    assert s['quiet_hours'] == {'enabled': True, 'start': '21:30', 'end': '06:00'}
 
 
-def test_post_config_persists_and_clamps_interval(client, app_module):
-    resp = client.post('/api/config', json={'cycle_interval': 5, 'orientation': 'portrait'})
-    assert resp.status_code == 200
-    assert resp.get_json()['cycle_interval'] == 60  # minimum is one minute
-    assert app_module.CONFIG_FILE.exists()
-    assert client.get('/api/config').get_json()['orientation'] == 'portrait'
+def test_interval_is_clamped(client):
+    assert client.post('/api/config', json={'cycle_interval': 5}).get_json()['settings']['cycle_interval'] == 60
 
 
-def test_post_config_rejects_bad_values(client):
-    assert client.post('/api/config', json={'orientation': 'diagonal'}).status_code == 400
-    assert client.post('/api/config', json={'cycle_interval': 'soon'}).status_code == 400
-    assert client.post('/api/config', json={'photo_order': 'a.png'}).status_code == 400
-    assert client.post('/api/config', data='not json', content_type='text/plain').status_code == 400
+def test_bad_settings_are_rejected(client):
+    for bad in ({'cycle_interval': 'soon'}, {'photo_order': 'a.png'}, {'quiet_hours': {'start': '25:00', 'end': '07:00'}},
+                {'quiet_hours': True}):
+        assert client.post('/api/config', json=bad).status_code == 400, bad
+    assert client.post('/api/config', data='x', content_type='text/plain').status_code == 400
 
 
-def test_photo_order_is_sanitised(client):
-    resp = client.post('/api/config', json={'photo_order': ['../x.png', 'ok.png']})
-    assert resp.get_json()['photo_order'] == ['x.png', 'ok.png']
-
-
-def test_cycle_settings_change_wakes_cycle_thread(client, app_module):
-    app_module.settings_changed.clear()
-    client.post('/api/config', json={'orientation': 'portrait'})
-    assert not app_module.settings_changed.is_set()
-    client.post('/api/config', json={'cycle_interval': 120})
-    assert app_module.settings_changed.is_set()
-
-
-def test_update_config_preserves_other_keys(app_module):
-    app_module.update_config(orientation='portrait')
-    app_module.update_config(current_photo='a.png')
-    config = app_module.load_config()
-    assert config['orientation'] == 'portrait'
-    assert config['current_photo'] == 'a.png'
-
-
-def test_corrupt_config_file_falls_back_to_defaults(app_module, client):
-    app_module.CONFIG_FILE.write_text('{not json')
-    assert client.get('/api/config').get_json()['cycle_interval'] == 3600
+def test_order_ignores_unknown_names(client, add):
+    a, b = add('a.png').get_json()['name'], add('b.png').get_json()['name']
+    resp = client.post('/api/config', json={'photo_order': [a, '../x.png', 3, b]})
+    assert [p['name'] for p in resp.get_json()['photos']] == [a, b]

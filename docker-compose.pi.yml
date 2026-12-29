@@ -15,3 +15,4 @@ services:
     volumes:
       - inky-data:/app/data
       - /sys:/sys  # For GPIO access
+      - /etc/localtime:/etc/localtime:ro  # Quiet hours and the date follow the Pi's clock

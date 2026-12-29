@@ -19,7 +19,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application
-COPY app.py .
+COPY *.py ./
+COPY static/ static/
 COPY templates/ templates/
 COPY widgets/ widgets/
 
@@ -33,6 +34,10 @@ EXPOSE 5000
 ENV FLASK_APP=app.py
 ENV DATA_DIR=/app/data
 ENV PYTHONPATH=/app
+
+# Shown in the app and checked by deploy.sh. Last, so it never busts the layer cache.
+ARG INKY_VERSION=dev
+ENV INKY_VERSION=$INKY_VERSION
 
 # Run with gunicorn. A single worker keeps exactly one photo-cycling thread.
 CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "app:app"]

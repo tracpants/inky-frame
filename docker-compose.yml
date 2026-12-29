@@ -5,7 +5,10 @@
 
 services:
   inky-frame:
-    build: .
+    build:
+      context: .
+      args:
+        INKY_VERSION: ${INKY_VERSION:-dev}
     container_name: inky-frame
     restart: unless-stopped
     ports:
@@ -15,7 +18,7 @@ services:
     environment:
       - DATA_DIR=/app/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3

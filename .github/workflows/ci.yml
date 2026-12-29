@@ -27,7 +27,7 @@ jobs:
         run: |
           docker run -d --name inky -p 5000:5000 inky-frame:ci
           for i in $(seq 1 20); do
-            if curl -fs http://localhost:5000/api/config > /dev/null; then exit 0; fi
+            if curl -fs http://localhost:5000/api/health > /dev/null; then exit 0; fi
             sleep 1
           done
           docker logs inky
