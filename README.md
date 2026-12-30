@@ -5,6 +5,7 @@ A web-based photo frame controller for the Pimoroni Inky Impression 7.3" e-ink d
 ## Features
 
 - **Made for phones**: add several photos at once, crop, adjust, reorder, or choose what plays next. Use Share > Add to Home Screen to open it like an app.
+- **E-ink check**: warns about photos that will look poor on the panel, suggests a fix, and previews the 7 inks.
 - **Rotation**: on a timer, in order or shuffled, with quiet hours. Carries on where it was after a restart.
 - **Date overlay**: six positions, three styles, refreshed after midnight.
 - **Party mode**: guests on your Wi-Fi add a photo and a note at `/party`; the frame shows them as Polaroids, then goes back to your photos.

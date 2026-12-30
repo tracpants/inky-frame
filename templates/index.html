@@ -52,6 +52,7 @@
 
 <dialog id="photo" class="sheet" aria-label="Photo">
   <img id="photoImg" alt="">
+  <div class="verdict" id="photoCheck" role="status"></div>
   <div class="stack">
     <button class="primary" id="showNow">Show now</button>
     <button id="playNext">Play next</button>
@@ -96,8 +97,9 @@
     <h2 id="edTitle">Crop</h2>
     <button class="primary" id="edSave">Add</button>
   </div>
-  <div class="cropbox"><img id="cropImg" alt="Photo to crop"></div>
+  <div class="cropbox"><img id="cropImg" alt="Photo to crop"><img id="edPreview" alt="How it will look on the frame" hidden></div>
   <div class="edtools">
+    <div class="verdict" id="edCheck" role="status"></div>
     <p class="hint" id="edNote" hidden></p>
     <div class="seg" id="shape" role="group" aria-label="Shape">
       <button data-v="portrait">Portrait</button><button data-v="landscape">Landscape</button>

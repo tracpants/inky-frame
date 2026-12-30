@@ -7,6 +7,7 @@ Flask app that runs a Pimoroni Inky Impression 7.3" photo frame on a Raspberry P
 - `app.py`: routes, input checks, host PIN. `GUEST_ENDPOINTS` lists everything reachable without the PIN; a test walks all routes against it.
 - `frame.py`: settings, library order, and `tick()`, which decides what to draw. One thread does all drawing; routes only queue.
 - `party.py`: guest photo album. `cards.py`: draws the Polaroid cards. `imaging.py`: crop, colour, thumbnails, panel image.
+- `eink.py`: the 7-ink preview and suitability check. Limits were set against real photos; recheck them if you change any.
 - `widgets/`: overlays (date). `static/`, `templates/`: plain JS and CSS, no build step.
 
 ## Rules

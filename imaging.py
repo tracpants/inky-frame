@@ -34,6 +34,11 @@ def save_atomic(img, path, fmt, **options):
     os.replace(tmp, path)
 
 
+def tone(level, brightness, contrast):
+    level = min(255, level * brightness)
+    return max(0, min(255, round((level - 127.5) * contrast + 127.5)))
+
+
 def apply_look(img, look):
     """Same maths as the CSS brightness/contrast/saturate filters in the editor.
 
@@ -42,10 +47,7 @@ def apply_look(img, look):
     """
     b, c, s = (look[k] / 100 for k in ('brightness', 'contrast', 'saturation'))
     if b != 1 or c != 1:
-        def tone(v):
-            v = min(255, v * b)
-            return max(0, min(255, round((v - 127.5) * c + 127.5)))
-        img = img.point([tone(v) for v in range(256)] * 3)
+        img = img.point([tone(v, b, c) for v in range(256)] * 3)
     if s != 1:
         r, g, bl = 0.213, 0.715, 0.072
         img = img.convert('RGB', (

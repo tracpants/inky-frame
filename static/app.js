@@ -205,6 +205,7 @@ $('grid').addEventListener('click', e => {
   $('showNow').disabled = !!state.drawing;
   $('playNext').disabled = selected.name === state.current;
   $('photo').showModal();
+  checkSelected();
 });
 $('showNow').onclick = () => { $('photo').close(); act(`/api/photos/${enc(selected.name)}/show`); scrollTo({ top: 0, behavior: 'smooth' }); };
 $('playNext').onclick = () => { $('photo').close(); act(`/api/photos/${enc(selected.name)}/play-next`, {}, 'This photo is up next'); };
@@ -236,6 +237,44 @@ $('edit').onclick = async () => {
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();
 for (const sheet of document.querySelectorAll('.sheet')) {
   sheet.addEventListener('click', e => { if (e.target === sheet && e.offsetY < 0) sheet.close(); });
+}
+
+// ---- will it suit the e-ink panel? ----
+
+// Fills a verdict box. `show(on)` switches between the photo and the e-ink preview.
+function paintCheck(box, result, { showing, show, fix }) {
+  const text = document.createElement('p');
+  box.className = `verdict ${!result ? '' : result.notes.length ? 'poor' : 'good'}`;
+  text.textContent = !result ? 'Checking' : result.notes.join(' ') || 'Should look good on the frame';
+  box.replaceChildren(text);
+  if (!result) return;
+  if (result.fix && fix) {
+    const button = document.createElement('button');
+    button.textContent = 'Fix it';
+    button.onclick = () => fix(result.fix);
+    box.append(button);
+  }
+  const toggle = document.createElement('button');
+  toggle.textContent = 'E-ink view';
+  toggle.setAttribute('aria-pressed', showing);
+  toggle.onclick = () => {
+    const on = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed', on);
+    show(on);
+  };
+  box.append(toggle);
+}
+
+async function checkSelected() {
+  const photo = selected;
+  const box = $('photoCheck');
+  paintCheck(box, null, {});
+  try {
+    const result = await api(`/api/photos/${enc(photo.name)}/check`, { method: 'GET' });
+    if (photo !== selected) return;
+    const plain = $('photoImg').src;
+    paintCheck(box, result, { showing: false, show: on => { $('photoImg').src = on ? result.preview : plain; } });
+  } catch { if (photo === selected) box.replaceChildren(); }
 }
 
 // ---- reorder ----
@@ -373,14 +412,53 @@ function makeCropper(crop) {
   cropper = new Cropper($('cropImg'), {
     aspectRatio: ratio(), viewMode: 1, dragMode: 'move', autoCropArea: 1, background: false, guides: false,
     center: false, toggleDragModeOnDblclick: false,
-    ready() { if (crop) cropper.setData(crop); setBusy(false); },
+    ready() { if (crop) cropper.setData(crop); setBusy(false); queueCheck(); },
+    cropend: queueCheck,
+    zoom: queueCheck,
   });
 }
 // The sliders take room from the photo, so fit it to the space that is left
 $('editor').querySelector('details').ontoggle = () => { if (cropper && !busy) makeCropper(cropper.getData()); };
 const ratio = () => shape === 'portrait' ? 3 / 5 : 5 / 3;
 
+let checkTimer = null;
+let checkRun = 0;
+let previewing = false;
+function queueCheck() {
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(checkCrop, 450);
+}
+async function checkCrop() {
+  if (!cropper || !job) return;
+  const run = ++checkRun;
+  const [width, height] = shape === 'portrait' ? [480, 800] : [800, 480];
+  const canvas = cropper.getCroppedCanvas({ width, height, fillColor: '#fff', imageSmoothingQuality: 'high' });
+  if (!canvas) return;
+  const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .9));
+  const body = new FormData();
+  body.append('file', blob, 'crop.jpg');
+  // How many real pixels the panel's narrow side gets, whichever way round it is
+  const data = cropper.getData();
+  body.append('edit', JSON.stringify({ orientation: shape, look, crop_width: Math.min(data.width, data.height) }));
+  try {
+    const result = await api('/api/check', { body });
+    if (run !== checkRun || !job) return;
+    $('edPreview').src = result.preview;
+    showPreview(previewing);
+    paintCheck($('edCheck'), result, { showing: previewing, show: showPreview,
+      fix: better => { look = { ...better }; paintTools(); } });
+  } catch { if (run === checkRun) $('edCheck').replaceChildren(); }   // the check is a bonus: never block saving
+}
+function showPreview(on) {
+  previewing = on;
+  $('edPreview').hidden = !on;
+}
+
 function releaseJob() {
+  clearTimeout(checkTimer);
+  checkRun++;
+  showPreview(false);
+  paintCheck($('edCheck'), null, {});
   cropper?.destroy();
   cropper = null;
   $('cropImg').onload = $('cropImg').onerror = null;
@@ -410,6 +488,7 @@ function paintTools() {
     $(key).value = look[key];
     $(key).previousElementSibling.textContent = `${look[key]}%`;
   }
+  if (cropper && !busy) queueCheck();
   $('editor').style.setProperty('--look', `brightness(${look.brightness}%) contrast(${look.contrast}%) saturate(${look.saturation}%)`);
 }
 $('shape').onclick = e => { if (e.target.dataset.v && !busy) { shape = e.target.dataset.v; cropper?.setAspectRatio(ratio()); paintTools(); } };

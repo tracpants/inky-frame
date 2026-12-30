@@ -1,5 +1,6 @@
 """Inky Frame: web controller for an Inky Impression 7.3" photo frame."""
 
+import base64
 import io
 import json
 import math
@@ -18,6 +19,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 import cards
+import eink
 import imaging
 from frame import PARTY, PHOTO_EXTENSIONS, Frame
 from party import PartyFull
@@ -289,6 +291,39 @@ def api_edit_photo(name):
 def api_photo_source(name):
     """What the editor opens: the original, or the cropped copy if that is all we have."""
     return send_file((frame.original(existing(name)) or frame.photos_dir / name).resolve())
+
+
+def check_result(img, look=None, crop_width=None):
+    result, preview = eink.check(img, look, crop_width)
+    out = io.BytesIO()
+    preview.save(out, 'PNG')
+    return jsonify(**result, preview='data:image/png;base64,' + base64.b64encode(out.getvalue()).decode())
+
+
+@app.post('/api/check')
+def api_check():
+    """Will this crop suit the panel? `file` is the crop before its look is applied."""
+    _, _, data = uploaded_photo()
+    try:
+        details = json.loads(request.form.get('edit') or '{}')
+        edit = parse_edit(details)
+        crop_width = float(details.get('crop_width') or 0)
+    except (json.JSONDecodeError, TypeError, ValueError):
+        raise BadRequest('The edit details are not valid')
+    with Image.open(io.BytesIO(data)) as img:
+        if img.width * img.height > 4_000_000:
+            raise BadRequest('Send the cropped photo at panel size')
+        img = img.convert('RGB').resize(imaging.canvas_size(edit['orientation']))
+    return check_result(img, edit['look'], crop_width)
+
+
+@app.get('/api/photos/<name>/check')
+def api_check_photo(name):
+    try:
+        with Image.open(frame.photos_dir / existing(name)) as img:
+            return check_result(img)
+    except (UnidentifiedImageError, OSError):
+        raise BadRequest('That photo cannot be read')
 
 
 @app.delete('/api/photos/<name>')
