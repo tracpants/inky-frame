@@ -107,17 +107,19 @@ def letter(c,ch,x,y,w,h,inks):
     if ch=='N':
         c.ink(a,lambda p:p.rect(x,y,t,h)); c.ink(b,lambda p:p.rect(x+w-t,y,t,h)); c.ink(d,lambda p:p.poly([(x,y),(x+t,y),(x+w,y+h),(x+w-t,y+h)]))
     elif ch=='Y':
-        c.ink(a,lambda p:p.pie(x+w/2,y,w/2,0,180) or p.rect(x+w/2-t/2,y+w/2-6,t,h-w/2+6)); c.ink(b,lambda p:p.poly([(x+w/2-t*.0,y),(x+w,y),(x+w/2,y+w/2)])); c.ink(d,lambda p:p.rect(x+w/2-t/2,y+h*.66,t,h*.34))
+        c.ink(a,lambda p:p.pie(x+w/2,y,w/2,0,180) or p.rect(x+w/2-t/2,y+w/2-6,t,h-w/2+6)); c.ink(b,lambda p:p.disc(x+w/2,y+w*.2,w*.12)); c.ink(d,lambda p:p.rect(x+w/2-t/2,y+h*.66,t,h*.34))
     elif ch=='E':
-        c.ink(a,lambda p:p.rect(x,y,t,h)); c.ink(b,lambda p:p.rect(x+t,y,w-t,h*.27)); c.ink(d,lambda p:p.rect(x+t,y+h*.73,w-t,h*.27)); c.ink(YE,lambda p:p.pie(x+t,y+h/2,h*.17,-90,90))
+        c.ink(a,lambda p:p.rect(x,y,t,h)); c.ink(b,lambda p:p.rect(x+t,y,w-t,h*.27)); c.ink(d,lambda p:p.rect(x+t,y+h*.73,w-t,h*.27)); c.ink(BL,lambda p:p.rect(x+t,y+h*.37,w*.42,h*.26))
     else:
         c.ink(a,lambda p:p.poly([(x+w/2+(w/2 if i%2==0 else w*.2)*math.sin(i*math.pi/6),y+h/2-(w/2 if i%2==0 else w*.2)*math.cos(i*math.pi/6)) for i in range(12)])); c.ink(b,lambda p:p.disc(x+w/2,y+h/2,w*.13))
 def cutouts(year):
-    c=Card(WH); ink=[(RD,BL,YE),(BL,GR,OR),(OR,RD,K),(K,YE,RD)]
+    c=Card(WH)
+    # On the wall yellow all but vanishes against the panel's off-white, so it only goes on dark inks here
+    ink=[(RD,BL,K),(BL,GR,YE),(OR,RD,BL),(K,GR,RD)] if year[0]=='2' else [(RD,BL,K),(BL,YE,GR),(OR,RD,GR),(K,YE,K)]
     for i,ch in enumerate(year if year[0]=='2' else 'NYE*'): (digit if ch in '0267' else letter)(c,ch,14+i*116,14,104,150,ink[i])
     rng=random.Random(4); spots=[(24,640),(40,694),(18,744),(46,778),(456,640),(438,690),(462,742),(434,628)]
     for i,(x,y) in enumerate(spots):
-        k=[RD,BL,YE,GR,OR,K][i%6]; r=rng.choice((9,11,13)); a=rng.random()*360
+        k=[RD,BL,OR,GR,RD,K][i%6]; r=rng.choice((9,11,13)); a=rng.random()*360
         c.ink(k,[lambda p:p.disc(x,y,r*.75),lambda p:p.pie(x,y,r*1.4,a,a+180),lambda p:p.poly([(x+r*1.2*math.cos(a+j*2.09),y+r*1.2*math.sin(a+j*2.09)) for j in range(3)])][i%3])
     return c
 
