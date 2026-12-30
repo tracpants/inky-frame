@@ -22,11 +22,16 @@ def _flat(colours):
     return values + list(colours[0]) * (256 - len(colours))
 
 
-def preview(img):
-    """`img` dithered to the panel's inks, as a small palette image."""
+def dither(img):
+    """`img` in the exact colours the driver uses, so the panel shows it dot for dot."""
     palette = Image.new('P', (1, 1))
     palette.putpalette(_flat(QUANTISE))
-    out = img.convert('RGB').quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG)
+    return img.convert('RGB').quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG)
+
+
+def preview(img):
+    """`img` as the inks really look, as a small palette image."""
+    out = dither(img)
     out.putpalette(_flat(INKS))
     return out
 

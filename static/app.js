@@ -65,6 +65,7 @@ function toast(text) {
 
 // ---- main page ----
 
+const cardURL = p => `/party/photos/${p.id}?v=${p.v}`;   // v changes when a card is redrawn at midnight
 const thumbURL = p => `/thumbs/${enc(p.name)}?v=${p.v}`;
 
 function clock(seconds) {
@@ -98,7 +99,7 @@ function render(s) {
   const img = $('nowImg');
   img.hidden = !photo && !card;
   $('nowEmpty').hidden = !img.hidden;
-  if (card && img.getAttribute('src') !== `/party/photos/${card.id}`) img.src = `/party/photos/${card.id}`;
+  if (card && img.getAttribute('src') !== cardURL(card)) img.src = cardURL(card);
   if (photo) {
     const key = enc(JSON.stringify(s.settings.widgets) + new Date().toDateString());
     const src = `/photos/${enc(photo.name)}/on-frame?v=${photo.v}&w=${key}`;
@@ -177,7 +178,7 @@ function renderParty(shown) {
     const img = new Image();
     img.loading = 'lazy';
     img.alt = '';
-    img.src = `/api/party/${p.id}/thumb`;
+    img.src = `/api/party/${p.id}/thumb?v=${p.v}`;
     tile.append(img);
     const label = `party:${p.id}` === shown ? 'On now' : p === next ? 'Next' : p.waiting ? 'Waiting' : '';
     if (label) {
@@ -220,7 +221,7 @@ $('partyGrid').onclick = e => {
   const tile = e.target.closest('.tile');
   if (!tile) return;
   selectedCard = tile.dataset.id;
-  $('cardImg').src = `/party/photos/${selectedCard}`;
+  $('cardImg').src = cardURL(state.party.photos.find(p => p.id === selectedCard));
   $('cardShow').disabled = !!state.drawing || !state.party.enabled;
   $('card').showModal();
 };

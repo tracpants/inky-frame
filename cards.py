@@ -5,7 +5,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+import eink
 import imaging
+from frames import ART, FRAMES
 
 FONTS = Path(__file__).parent / 'static' / 'fonts'
 SIZE = imaging.canvas_size('portrait')
@@ -99,25 +101,79 @@ def _fit(text, width, height, largest, smallest=24):
     return lines[:max(1, int(height / (smallest * .95)))], smallest
 
 
-def _write(draw, line, size, x, baseline):
+def _write(draw, line, size, x, baseline, fill=INK):
     for piece, font in _runs(line, size):
-        draw.text((x, baseline), piece, fill=INK, font=font, anchor='ls')
+        draw.text((x, baseline), piece, fill=fill, font=font, anchor='ls')
         x += font.getlength(piece)
 
 
-def render_card(source, target, note='', name=''):
-    width = SIZE[0] - 2 * MARGIN
+def _open(source):
     with Image.open(source) as img:
         shrink = min(img.size) / 700
         if shrink > 1:
             img.draft('RGB', (int(img.width / shrink), int(img.height / shrink)))
-        img = ImageOps.exif_transpose(img).convert('RGB')
+        return ImageOps.exif_transpose(img).convert('RGB')
+
+
+def _brighten(img):
+    img = ImageOps.autocontrast(img, cutoff=.5, preserve_tone=True)
+    return imaging.apply_look(img, PARTY_LOOK)
+
+
+def render_framed(source, target, note, name, frame_id, label):
+    """Photo and note inside a party frame, using only the panel's inks so the artwork stays solid."""
+    spec = FRAMES[frame_id]
+    pivot, turn = spec.get('pivot'), -spec.get('turn', 0)
+    x, y, w, h = spec['photo']
+    photo = Image.new('RGB', SIZE)
+    photo.paste(_brighten(ImageOps.fit(_open(source), (w, h), Image.Resampling.LANCZOS, centering=(.5, .35))), (x, y))
+    window = Image.new('L', (w * 4, h * 4), 0)
+    draw = ImageDraw.Draw(window)
+    if spec.get('shape') == 'circle':
+        draw.ellipse((0, 0, w * 4 - 1, h * 4 - 1), fill=255)
+    elif spec.get('shape') == 'arch':
+        draw.pieslice((0, 0, w * 4 - 1, w * 4 - 1), 180, 360, fill=255)
+        draw.rectangle((0, w * 2, w * 4, h * 4), fill=255)
+    else:
+        draw.rectangle((0, 0, w * 4, h * 4), fill=255)
+    mask = Image.new('L', SIZE, 0)
+    mask.paste(window.resize((w, h), Image.Resampling.BOX), (x, y))
+
+    text = Image.new('L', SIZE, 0)
+    draw = ImageDraw.Draw(text)
+    x, y, w, h = spec['note']
+    room = h - (30 if name else 0)
+    if note:
+        lines, size = _fit(note, w, room, spec['size'])
+        step = size * .92
+        top = y + (room - step * len(lines)) / 2
+        for i, line in enumerate(lines):
+            _write(draw, line, size, x + (w - _width(line, size)) / 2, top + step * i + size * .74, fill=255)
+    if name:
+        signed = f'– {name}' if note else name
+        lines, size = _fit(signed, w, 34 if note else room, 34 if note else spec['size'])
+        left = x + w - _width(lines[0], size) - 6 if note else x + (w - _width(lines[0], size)) / 2
+        _write(draw, lines[0], size, left, y + h - 7 if note else y + h / 2 + size * .25, fill=255)
+
+    if turn:
+        photo, mask, text = (i.rotate(turn, Image.Resampling.BICUBIC, center=pivot) for i in (photo, mask, text))
+    with Image.open(ART / f'{frame_id}-{label}.png') as art:
+        card = art.convert('RGB')
+    solid = lambda m: m.point(lambda v: 255 if v >= 128 else 0)
+    card.paste(eink.dither(photo).convert('RGB'), (0, 0), solid(mask))
+    card.paste(eink.QUANTISE[spec['ink']], (0, 0), solid(text))
+    imaging.save_atomic(card, target, 'PNG')
+
+
+def render_card(source, target, note='', name=''):
+    """The plain Polaroid, for the rest of the year."""
+    width = SIZE[0] - 2 * MARGIN
+    img = _open(source)
     # Keep the guest's own shape between 4:3 and tall portrait, so group shots aren't cropped
     tallest = 590 if note or name else SIZE[1] - 2 * MARGIN - 60
     height = max(round(width * .75), min(tallest, round(width * img.height / img.width)))
     img = ImageOps.fit(img, (width, height), Image.Resampling.LANCZOS, centering=(.5, .4))
-    img = ImageOps.autocontrast(img, cutoff=.5, preserve_tone=True)
-    img = imaging.apply_look(img, PARTY_LOOK)
+    img = _brighten(img)
 
     card = Image.new('RGB', SIZE, 'white')
     space = SIZE[1] - height - MARGIN

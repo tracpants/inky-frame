@@ -15,6 +15,25 @@ button, input, textarea { font: inherit; }
 .card textarea { font-size: 2rem; line-height: 1.05; text-align: center; padding: 8px 4px; }
 .card input { font-size: 1.6rem; text-align: right; padding: 2px 6px; }
 ::placeholder { color: #666c94; opacity: 1; }
+.frames { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; gap: 4px; margin-bottom: 12px; }
+.frames button { padding: 4px 2px 6px; border: 2px solid transparent; border-radius: 8px; background: none; color: var(--soft); font-size: .7rem; letter-spacing: -.01em; line-height: 1.2; cursor: pointer; }
+.frames img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: top; border-radius: 3px; margin-bottom: 4px; }
+.frames .mix { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 4px; }
+.frames .mix img { margin: 0; }
+.frames [aria-checked=true] { border-color: var(--gold); color: #fff; font-weight: 650; }
+
+/* Card inside a party frame: positions come from frames.py, as shares of 480x800 */
+.card.framed { display: block; position: relative; aspect-ratio: 3/5; padding: 0; border-radius: 0; background-size: 100% 100%; container-type: inline-size; overflow: hidden; }
+.framed .photo { position: absolute; padding: 0; aspect-ratio: auto; border-radius: 0; }
+.framed .photo img { width: 100%; height: 100%; min-height: 0; max-height: none; object-position: 50% 35%; }
+#noteBox { display: contents; }
+.framed #noteBox { display: block; position: absolute; }
+.framed textarea, .framed input { position: absolute; left: 0; width: 100%; border: 0; padding: 0; color: inherit; }
+.framed textarea { top: 0; line-height: .92; overflow: hidden; }
+.framed input { bottom: 0; height: calc(34 / 480 * 100cqw); font-size: calc(34 / 480 * 100cqw); }
+.framed.light ::placeholder { color: #d6daf5; }
+.framed textarea:not(:focus):placeholder-shown, .framed input:not(:focus):placeholder-shown { outline: 1px dashed currentColor; outline-offset: 1px; }
+
 .send { width: 100%; min-height: 56px; margin-top: 18px; border: 0; border-radius: 28px; background: var(--gold); color: var(--ink); font-weight: 700; font-size: 1.15rem; cursor: pointer; }
 .send:disabled { opacity: .45; cursor: default; }
 .error { margin-top: 14px; padding: 10px 14px; background: #ffe3dc; color: #7a1d0c; border-radius: 8px; }

@@ -5,6 +5,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import secrets
 import threading
@@ -20,6 +21,7 @@ from werkzeug.utils import secure_filename
 
 import cards
 import eink
+import frames
 import imaging
 from frame import PARTY, PHOTO_EXTENSIONS, Frame
 from party import PartyFull
@@ -424,7 +426,7 @@ def guest_view(guest):
     for item in sorted(frame.album.waiting() + frame.album.shown(), key=lambda i: -i['added']):
         if item['guest'] != guest:
             continue
-        view = {'id': item['id'], 'state': 'shown'}
+        view = {'id': item['id'], 'state': 'shown', 'v': item.get('label') or ''}
         if frame.drawing == PARTY + item['id']:
             view['state'] = 'drawing'
         elif config['party_current'] == item['id']:
@@ -438,7 +440,9 @@ def guest_view(guest):
 
 @app.get('/party')
 def party_page():
-    return render_template('party.html', open=frame.config()['party']['enabled'], version=VERSION)
+    label = frames.label(time.time())
+    return render_template('party.html', open=frame.config()['party']['enabled'], version=VERSION,
+                           frames=frames.FRAMES if label else {}, label=label)
 
 
 @app.get('/party/status')
@@ -456,9 +460,13 @@ def party_add():
     bad = cards.unprintable(name + note)
     if bad:
         raise BadRequest(f"The frame can't write {' '.join(bad[:5])} Try it without.")
+    choice = request.form.get('frame') or None
+    if choice and choice not in frames.FRAMES:
+        raise BadRequest('Choose one of the frames')
+    choice = choice or random.choice(list(frames.FRAMES))
     _, ext, data = uploaded_photo()
     try:
-        frame.album.add(data, ext, name, note, guest)
+        frame.album.add(data, ext, name, note, guest, choice)
     except PartyFull as e:
         raise BadRequest(str(e))
     except (OSError, ValueError, Image.DecompressionBombError):

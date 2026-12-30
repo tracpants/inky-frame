@@ -331,6 +331,7 @@ class Frame:
         error = None
         try:
             if party_id:
+                self.album.freshen(party_id)
                 image = imaging.panel_image(self.album.card(party_id), {})
             else:
                 image = imaging.panel_image(self.photos_dir / target, config['widgets'])
@@ -388,6 +389,7 @@ class Frame:
                 'party': {**config['party'], 'current': config['party_current']
                           if config['party_current'] in self.album.items else None,
                           'photos': [{'id': i['id'], 'name': i['name'], 'note': i['note'],
+                                      'v': i.get('label') or '',
                                       'waiting': not i['shown']}
                                      for i in self.album.waiting() + self.album.shown()[::-1]]},
                 'photos': [{'name': n, 'v': self._version(n)} for n in names],

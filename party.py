@@ -8,6 +8,7 @@ import threading
 import time
 
 import cards
+import frames
 import imaging
 
 MAX_WAITING_EACH = 3
@@ -50,19 +51,42 @@ class Album:
         if len(self.items) >= MAX_PHOTOS or shutil.disk_usage(self.dir).free < MIN_FREE_BYTES:
             raise PartyFull('The frame is out of room for new photos. Tell the host.')
 
-    def add(self, data, ext, name, note, guest):
+    def _render(self, item):
+        """Draw the card, with NYE or the year depending on the time."""
+        original = next(self.dir.glob(f"{item['id']}.original.*"))
+        label = frames.label(self._now())
+        if item.get('frame') in frames.FRAMES and label:
+            cards.render_framed(original, self.card(item['id']), item['note'], item['name'], item['frame'], label)
+            item['label'] = label
+        else:
+            cards.render_card(original, self.card(item['id']), item['note'], item['name'])
+
+    def freshen(self, item_id):
+        """Before a card goes up: past midnight, NYE becomes the new year."""
+        item = self.items.get(item_id)
+        label = frames.label(self._now())
+        if item and item.get('label') and label and item['label'] != label:
+            with self._rendering:
+                self._render(item)
+                (self.dir / f'{item_id}.thumb.jpg').unlink(missing_ok=True)
+            with self.lock:
+                if item_id in self.items:
+                    self._save(item)
+
+    def add(self, data, ext, name, note, guest, frame=None):
         with self._rendering:
             self._check_room(guest)
             now = self._now()
             item_id = f'{int(now * 1000):013d}-{secrets.token_hex(8)}'
             original = self.dir / f'{item_id}.original{ext}'
             original.write_bytes(data)
+            item = {'id': item_id, 'name': name, 'note': note, 'guest': guest, 'added': now, 'shown': None,
+                    'frame': frame}
             try:
-                cards.render_card(original, self.card(item_id), note, name)
+                self._render(item)
             except Exception:
                 original.unlink()
                 raise
-            item = {'id': item_id, 'name': name, 'note': note, 'guest': guest, 'added': now, 'shown': None}
             with self.lock:
                 self._save(item)
                 self.items[item_id] = item

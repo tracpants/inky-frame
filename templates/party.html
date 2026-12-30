@@ -13,11 +13,21 @@
   <h1>Get on the frame</h1>
   {% if open %}
   <form id="form">
+    {% if frames %}
+    <div class="frames" id="frames" role="radiogroup" aria-label="Choose a frame">
+      <button type="button" role="radio" data-frame="" aria-checked="true"><span class="mix">{% for id in frames %}<img src="/static/frames/{{ id }}-{{ label }}.png?v={{ version }}" alt="">{% endfor %}</span><span>Surprise me</span></button>
+      {% for id, f in frames.items() %}
+      <button type="button" role="radio" data-frame="{{ id }}" aria-checked="false"><img src="/static/frames/{{ id }}-{{ label }}.png?v={{ version }}" alt=""><span>{{ f.title }}</span></button>
+      {% endfor %}
+    </div>
+    {% endif %}
     <div class="card" id="card">
       <button type="button" class="photo" id="pick"><img id="preview" alt="Your photo" hidden><span id="pickText">Take or choose a photo</span></button>
       <input type="file" id="file" accept="image/*" hidden>
+      <div id="noteBox">
       <textarea id="note" maxlength="80" rows="2" aria-label="Your note" placeholder="Write a note"></textarea>
       <input id="name" maxlength="24" aria-label="Your name" placeholder="Your name" autocomplete="given-name">
+      </div>
     </div>
     <p class="error" id="error" role="alert" hidden></p>
     <button class="send" id="send" disabled>Put it on the frame</button>
@@ -27,6 +37,7 @@
   {% endif %}
   <section id="mine" aria-live="polite"></section>
 </main>
+<script>const FRAMES = {{ frames|tojson }}, LABEL = {{ label|tojson }};</script>
 <script src="/static/convert.js?v={{ version }}"></script>
 <script src="/static/party.js?v={{ version }}"></script>
 </body>

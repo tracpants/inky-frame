@@ -36,7 +36,7 @@ function render({ mine }) {
     const entry = document.createElement('div');
     entry.className = 'entry';
     const img = new Image();
-    img.src = `/party/photos/${item.id}`;
+    img.src = `/party/photos/${item.id}?v=${item.v}`;
     img.alt = 'Your card';
     const text = document.createElement('div');
     const [title, detail] = describe(item);
@@ -83,10 +83,72 @@ function setPhoto(file) {
   $('send').disabled = !file;
 }
 
+// ---- frames ----
+
+let frame = '';
+let surprise = true;     // no choice made: a random frame, shown straight away
+
+function pickRandom() {
+  const others = Object.keys(FRAMES).filter(id => id !== frame);
+  showFrame(others[Math.floor(Math.random() * others.length)]);
+}
+
+
+function place(el, [x, y, w, h], f) {
+  Object.assign(el.style, { left: `${x / 4.8}%`, top: `${y / 8}%`, width: `${w / 4.8}%`, height: `${h / 8}%` });
+  if (f.turn) {
+    const [px, py] = f.pivot;
+    el.style.transformOrigin = `${(px - x) / w * 100}% ${(py - y) / h * 100}%`;
+    el.style.transform = `rotate(${f.turn}deg)`;
+  } else el.style.transform = '';
+}
+
+function showFrame(id) {
+  frame = id;
+  const f = FRAMES[id];
+  for (const b of $('frames').children) b.setAttribute('aria-checked', b.dataset.frame === (surprise ? '' : id));
+  const card = $('card');
+  card.classList.add('framed');
+  card.classList.toggle('light', f.ink === 1);
+  card.style.backgroundImage = `url(/static/frames/${id}-${LABEL}.png)`;
+  place($('pick'), f.photo, f);
+  const round = `${f.photo[2] / 9.6}cqw`;
+  $('pick').style.clipPath = f.shape === 'circle' ? 'circle()' : f.shape === 'arch' ? `inset(0 round ${round} ${round} 0 0)` : '';
+  place($('noteBox'), f.note, f);
+  $('noteBox').style.color = f.ink === 1 ? '#fff' : '#000';
+  fitNote();
+}
+
+// Shrink the writing until it fits, as the frame does
+function fitNote() {
+  const f = FRAMES[frame];
+  if (!f) return;
+  const note = $('note');
+  const scale = $('card').clientWidth / 480;
+  const room = (f.note[3] - 34) * scale;
+  let size = f.size;
+  do {
+    note.style.fontSize = `${size * scale}px`;
+    note.style.height = '0';
+    size -= 2;
+  } while (note.scrollHeight > room && size > 22);
+  const tall = Math.min(room, note.scrollHeight);
+  note.style.height = `${tall}px`;
+  note.style.top = `${(room - tall) / 2}px`;
+}
+
 if ($('form')) {
+  if ($('frames')) {
+    $('note').rows = 1;
+    $('frames').onclick = e => { const b = e.target.closest('button'); if (!b) return; surprise = !b.dataset.frame; if (surprise) pickRandom(); else showFrame(b.dataset.frame); };
+    $('note').addEventListener('input', fitNote);
+    addEventListener('resize', fitNote);
+    pickRandom();
+    document.fonts.ready.then(fitNote);
+  }
   $('name').value = store('name') || '';
   $('pick').onclick = () => { if (!sending) $('file').click(); };
-  $('file').onchange = () => { if ($('file').files[0]) { fail(''); setPhoto($('file').files[0]); } $('file').value = ''; };
+  $('file').onchange = () => { if ($('file').files[0]) { fail(''); setPhoto($('file').files[0]); if (frame) $('noteBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } $('file').value = ''; };
   $('preview').onerror = () => { if (photo) { setPhoto(null); fail("Your phone can't open that photo. Try another one."); } };
   $('note').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('name').focus(); } };
   $('form').onsubmit = async e => {
@@ -103,10 +165,13 @@ if ($('form')) {
       body.append('file', ready);
       body.append('note', $('note').value);
       body.append('name', $('name').value);
+      body.append('frame', frame);
       const data = await call('/party/photos', { method: 'POST', body });
       store('name', $('name').value);
       $('note').value = '';
+      fitNote();
       setPhoto(null);
+      if (frame && surprise) pickRandom();
       render(data);
       $('mine').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (error) {

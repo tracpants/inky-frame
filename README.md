@@ -8,7 +8,7 @@ A web-based photo frame controller for the Pimoroni Inky Impression 7.3" e-ink d
 - **E-ink check**: warns about photos that will look poor on the panel, suggests a fix, and previews the 7 inks.
 - **Rotation**: on a timer, in order or shuffled, with quiet hours. Carries on where it was after a restart.
 - **Date overlay**: six positions, three styles, refreshed after midnight.
-- **Party mode**: guests on your Wi-Fi add a photo and a note at `/party`; the frame shows them as Polaroids, then goes back to your photos.
+- **Party mode**: guests on your Wi-Fi add a photo and a note at `/party`; the frame shows them as Polaroids, then goes back to your photos. Around New Year they pick from four party frames, or get a surprise one, which change from NYE to the year at midnight.
 - **Host PIN**: optional, needed for party mode. Without the PIN, people can only reach the guest page.
 
 ## Hardware Requirements
